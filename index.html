@@ -162,7 +162,7 @@ h1{margin:0 0 6px;font-size:36px;line-height:1;color:var(--title);letter-spacing
     <div>
       <h1>Innovation Project</h1>
       <div class="id">
-                <label>Team Name<select id="teamName"><option value="">Select a team</option><option>Apex-GPT</option><option>Automatrons</option><option>Biobots</option><option>Canopy Coders</option><option>Codebreakers</option><option>Cybertronic</option><option>Duckzilla</option><option>Error 404: Chicken Not Found</option><option>Headless Chickens</option><option>Legacy Builders</option><option>MARS Eagles (The)</option><option>Master KARDS</option><option>Phoenix Phorce</option><option>Roz</option><option>Short Circuit</option><option>Solar Stars</option><option>Terrabyte Titans</option></select></label>
+                <label>Team Name<select id="teamName"><option value="">Select a team</option><option>Apex-GPT</option><option>Automatrons</option><option>Biobots</option><option>Canopy Coders</option><option>Codebreakers</option><option>Cybertronic</option><option>Duckzilla</option><option>Error 404: Chicken Not Found</option><option>Headless Chickens</option><option>Legacy Builders</option><option>MARS Eagles (The)</option><option>Master KARDS</option><option>Phoenix Phorce</option><option>Roz</option><option>Short Circuit</option><option>Solar Stars</option><option>Terrabyte Titans</option><option>Test</option></select></label>
       </div>
     </div>
   </div>
@@ -194,7 +194,7 @@ h1{margin:0 0 6px;font-size:36px;line-height:1;color:var(--title);letter-spacing
 
   <div class="total">
     <div><div class="n"><span id="score">0</span> / 40</div><div class="sub"><span id="done">0</span> of 10 rows scored &middot; Core Values rows: <span id="cvscore">0</span> / 20</div></div>
-    <div class="acts"><button id="submit" class="p">Submit scores</button><button id="print">Print / Save PDF</button><button id="clear">Clear sheet</button></div>
+    <div class="acts"><button id="submit" class="p">Submit scores</button><button id="email">Email PDF to team</button><button id="print">Print / Save PDF</button><button id="clear">Clear sheet</button></div>
   </div>
   <div class="status" id="status" role="status"></div>
 </main>
@@ -323,6 +323,34 @@ document.getElementById("submit").addEventListener("click",async()=>{
     st.className="status bad";st.textContent="Could not send. Check your internet connection and try again.";
   }
   btn.disabled=false;btn.textContent="Submit scores";
+});
+/* Email a PDF of the scores to the team (the Apps Script builds the PDF and looks up the team's emails) */
+function scoreData(){
+  let s=0,cv=0;
+  const rows=ROWS.map(r=>{
+    s+=r.v;if(r.cv)cv+=r.v;
+    return {cat:r.cat,level:r.v,levelName:LVN[r.v-1],statement:r.o[Math.min(r.v,3)-1],cv:!!r.cv,comment:r.v===4?r.c.trim():""};
+  });
+  return {teamName:document.getElementById("teamName").value,
+    date:new Date().toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"}),
+    rows,total:s,cvTotal:cv,general:document.getElementById("general").value.trim()};
+}
+document.getElementById("email").addEventListener("click",async()=>{
+  const st=document.getElementById("status"),btn=document.getElementById("email");
+  if(!validate(true))return;
+  if(!SHEET_URL){st.className="status bad";st.textContent="Google Sheet is not connected yet: add the web app URL to SHEET_URL in index.html.";return;}
+  const team=document.getElementById("teamName").value;
+  if(!confirm("Email a PDF of these scores to every address listed for "+team+"?"))return;
+  btn.disabled=true;btn.textContent="Emailing\u2026";
+  try{
+    const res=await fetch(SHEET_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(Object.assign({action:"email"},scoreData()))});
+    const out=await res.json();
+    if(out.ok){st.className="status";st.textContent="PDF emailed to "+out.count+" address"+(out.count===1?"":"es")+" for "+team+".";}
+    else{st.className="status bad";st.textContent=out.error||"The email could not be sent.";}
+  }catch(err){
+    st.className="status bad";st.textContent="Could not email the PDF. Check your internet connection, and that the Apps Script has the email code and was redeployed.";
+  }
+  btn.disabled=false;btn.textContent="Email PDF to team";
 });
 document.getElementById("clear").addEventListener("click",()=>{
   if(!confirm("Clear all scores and comments?"))return;
